@@ -1,0 +1,47 @@
+can they raise the price|4.3
+can the fees go up|4.3
+can I leave a bad review|9.3
+can I complain about them online|9.3
+who owns my recipes|8.1
+do they own my menu designs|8.1
+how do I get out of this|6
+can I cancel any time|6
+what if I sell the cafe|12.3,12.4
+can I buy coffee from someone else|3.2
+how long is the warranty|7.1
+do they take a percentage of my sales|4.5
+can they walk into my shop|11.2
+when is rent due|4.1,Monthly
+when do I have to pay the monthly fee|4.1
+what happens if I pay late|4.4
+is there interest on late payments|4.4
+who fixes the machine|7.2,7.3,7.5,Repair
+what if the machine breaks|7.1,7.2,7.3
+can I hire their staff|9.2
+how much is the monthly fee|Monthly,4.1
+how much coffee do I have to buy|3.3
+what if I order less than the minimum|3.4,3.3
+does it renew automatically|5.2
+how much notice to stop the renewal|5.2
+how long is the contract|5.1
+when does it end|5.1
+which court|13.2
+which law applies|13.1
+can I open another coffee shop|9.1
+do I need insurance|11.4
+can I transfer this to someone|12.1
+what is the most they would pay|10.1
+can I sue them|10.5
+what happens if I cancel early|6.3
+who owns the machine|2.3
+can I move the machine|2.1,Customer shall not move
+do I have to keep records|11.1,11.2
+who pays for the audit|11.3
+can they use my photos|8.3,8.2
+is there a jury trial|13.2
+when will it be installed|2.2
+what is the weather today|-
+is there a dress code|-
+do I get a pension|-
+how many vacation days do I get|-
+can I bring my dog|-

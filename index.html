@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fine Print</title>
+<meta name="description" content="Fine Print reads a whole contract in your browser and puts a magnifying glass on the lines you'd regret.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffd314">
+<meta property="og:title" content="Fine Print. What did you just sign?">
+<meta property="og:description" content="Drop in a contract. An AI in your browser finds the lines you'd regret and holds a magnifying glass over them.">
+<meta property="og:image" content="https://kaelvyx.github.io/fine-print/img/share.jpg">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="hero">
+<main>
+<section class="stage" id="stage" aria-label="The contract">
+  <canvas id="wall" aria-hidden="true"></canvas>
+  <h1 class="sr">What did you just sign?</h1>
+
+  <header class="bar">
+    <a href="#stage" class="mark" id="home">Fine Print</a>
+    <p class="score" id="score" role="status"></p>
+    <button class="open small" id="open2">Open another</button>
+  </header>
+
+  <div class="start" id="start">
+    <p><span>It reads the whole contract and finds the lines you'd regret.</span></p>
+    <div><button class="big ink" id="sample">Read the sample</button><button class="big rose" id="open">Open your own</button></div>
+    <small id="ready">PDF, Word or text. It never leaves your browser.</small>
+  </div>
+
+  <p class="tally" id="tally" aria-hidden="true"><b id="count">0</b><span id="countWord">lines to look at</span></p>
+
+  <article class="slip" id="slip" aria-live="polite">
+    <header><span id="slipWhere"></span><span class="turner"><button id="prev" aria-label="Previous line"><svg viewBox="0 0 20 20"><path d="M12.5 4 6.5 10l6 6"/></svg></button><span id="slipNo"></span><button id="next" aria-label="Next line"><svg viewBox="0 0 20 20"><path d="m7.5 4 6 6-6 6"/></svg></button></span></header>
+    <h2 id="slipName"></h2>
+    <p id="slipMeans"></p>
+    <strong class="stamp" id="slipFigure"></strong>
+    <p class="sr" id="slipQuote"></p>
+  </article>
+
+  <form class="ask" id="ask" autocomplete="off">
+    <label class="sr" for="question">Ask about this contract</label>
+    <input id="question" type="text" maxlength="140" placeholder="Ask it something" enterkeyhint="search" spellcheck="false">
+    <button aria-label="Find the line"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15.2 15.2 5 5"/></svg></button>
+  </form>
+  <p class="drop" id="drop">Drop it on the desk</p>
+</section>
+
+<section class="found" id="found">
+  <h2 id="foundTitle">Every line it marked</h2>
+  <ol id="foundList"></ol>
+</section>
+
+<section class="marked">
+  <h2>Marked against lawyers</h2>
+  <p class="lead" id="markedLead"></p>
+  <ol id="kinds"></ol>
+</section>
+
+<section class="missed">
+  <div><h2>What it missed</h2><p>Real lines from the test contracts. Lawyers marked them and this model walked past.</p></div>
+  <ol id="missList"></ol>
+</section>
+
+<section class="how">
+  <div><h2>How it reads</h2>
+    <p>The contract is cut into sentences. A small transformer reads each one and scores 24 kinds of clause, from "it renews itself" to "you give up the right to sue".</p>
+    <p>It learned from 408 real contracts that lawyers marked by hand. A model 60 times bigger learned from them first and gave a second opinion on 48,000 sentences. The small one learned from both.</p></div>
+  <div><h2>How it answers</h2>
+    <p>It never writes an answer of its own. It finds the line in your contract that answers you and puts the glass on it, so you read the real words.</p>
+    <p>It can miss things, and it isn't a lawyer. If a contract matters, have a lawyer read it too.</p></div>
+</section>
+
+<footer>
+  <p>Kestrel Beverage Systems, Marigold Corner Cafe and their contract are made up. The model was trained on the Contract Understanding Atticus Dataset (CUAD) by The Atticus Project, under CC BY 4.0.</p>
+  <p>Built by Sarim Imran. <a href="https://github.com/KAELVYX/fine-print">See the code</a></p>
+</footer>
+</main>
+<input type="file" id="file" accept=".pdf,.docx,.txt,.md,application/pdf" hidden>
+<script type="module" src="main.js"></script>
+</body>
+</html>
