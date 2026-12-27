@@ -186,8 +186,9 @@ const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 export class Wall {
   constructor(canvas, colours) {
     this.canvas = canvas;
+    this.printed = document.createElement("canvas"); this.marked = document.createElement("canvas"); this.lensed = document.createElement("canvas");
     const gl = this.gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance" });
-    if (!gl) throw new Error("no webgl");
+    if (!gl) { this.colours = colours; this.img = {}; this.flat = canvas.getContext("2d", { alpha: false }); return; } // no graphics card to draw on: see flatDraw
     const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
     const pr = this.pr = gl.createProgram();
     gl.attachShader(pr, make(gl.VERTEX_SHADER, VERT)); gl.attachShader(pr, make(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(pr);
@@ -199,10 +200,10 @@ export class Wall {
     this.tex = {};
     ["print", "marks", "lens", "loupe", "shadow", "grain"].forEach((n, i) => { this.tex[n] = { unit: i, id: gl.createTexture() }; gl.uniform1i(this.at[n], i); this.fill(n, new Uint8Array(4)); });
     for (const [k, v] of Object.entries(colours)) gl.uniform3fv(this.at[k], hex(v));
-    this.printed = document.createElement("canvas"); this.marked = document.createElement("canvas"); this.lensed = document.createElement("canvas");
     this.lost = false;
   }
   fill(name, src, repeat = false, mips = false) {
+    if (this.flat) { this.img[name] = name === "shadow" ? tinted(src, "#2a0f3f") : src; return; }
     const gl = this.gl, t = this.tex[name];
     gl.activeTexture(gl.TEXTURE0 + t.unit); gl.bindTexture(gl.TEXTURE_2D, t.id);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, name === "loupe" || name === "shadow");
@@ -216,7 +217,7 @@ export class Wall {
   size(w, h, dpr) {
     this.w = w; this.h = h; this.dpr = dpr;
     this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr);
-    this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    this.gl?.viewport(0, 0, this.canvas.width, this.canvas.height);
   }
   print(sheet, headline) { // sheet: from setSheet; pad: its margins. headline: big words painted over the print
     this.sheet = sheet;
@@ -227,7 +228,7 @@ export class Wall {
     this.words(x, sheet, "rgb(255,0,0)", k, pad * k, pad * k);
     this.headline = headline;
     if (headline) this.big(x, "rgb(0,255,0)");
-    this.fill("print", c, false, true);
+    if (this.flat) this.flatPrint(k); else this.fill("print", c, false, true);
     this.marked.width = Math.round(W * Math.min(k, 1.5)); this.marked.height = Math.round(H * Math.min(k, 1.5));
     this.mark([]);
   }
@@ -255,7 +256,7 @@ export class Wall {
     x.setTransform(k, 0, 0, k, sheet.pad * k, sheet.pad * k); x.fillStyle = "#f00";
     this.found = new Set(sentences);
     for (const s of sentences) this.strips(x, s);
-    this.fill("marks", c);
+    if (this.flat) this.flatRead(); else this.fill("marks", c);
   }
   strips(x, s) {
     const { spans, lh, f } = this.sheet;
@@ -271,11 +272,11 @@ export class Wall {
   look(at, R, zoom, focus, head = 0) { // draw what's under the glass, large and sharp
     const { sheet, dpr } = this, c = this.lensed, span = R * 2.86, px = Math.round(span * dpr), x = c.getContext("2d");
     if (c.width !== px) c.width = c.height = px;
-    const k = zoom * dpr;
-    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-over"; x.fillStyle = "#000"; x.fillRect(0, 0, px, px); x.globalCompositeOperation = "lighter";
+    const k = zoom * dpr, flat = this.flat && this.colours;
+    x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = "source-over"; x.fillStyle = flat ? flat.paper : "#000"; x.fillRect(0, 0, px, px); if (!flat) x.globalCompositeOperation = "lighter";
     x.setTransform(k, 0, 0, k, px / 2 - (at[0] - sheet.pad) * k, px / 2 - (at[1] - sheet.pad) * k);
     const half = span / 2 / zoom, cx = at[0] - sheet.pad, cy = at[1] - sheet.pad, f = sheet.f;
-    x.fillStyle = "rgb(0,255,0)"; if (focus >= 0) this.strips(x, focus);
+    x.fillStyle = flat ? flat.pink : "rgb(0,255,0)"; if (focus >= 0) this.strips(x, focus);
     let bold = null; x.textBaseline = "alphabetic"; x.setTransform(1, 0, 0, 1, 0, 0);
     const ox = px / 2 - cx * k, oy = px / 2 - cy * k;
     for (const l of sheet.lines) {
@@ -283,16 +284,22 @@ export class Wall {
       if (bold !== l.bold) { bold = l.bold; x.font = `${bold ? 800 : 500} ${f * k}px ${SERIF}`; }
       for (const w of l.words) {
         const X = l.x + w.x * f; if (X > cx + half || X + w.w * f < cx - half) continue;
-        x.fillStyle = focus < 0 || w.s === focus ? "rgb(255,0,0)" : "rgb(150,0,0)";
+        const plain = focus < 0 || w.s === focus;
+        x.fillStyle = flat ? flat.ink : plain ? "rgb(255,0,0)" : "rgb(150,0,0)"; if (flat) x.globalAlpha = plain ? 1 : 0.6;
         x.fillText(w.t, ox + X * k, oy + (l.y + f * 0.95) * k);
       }
     }
     x.setTransform(k, 0, 0, k, ox, oy);
-    if (head > 0 && this.headline) { this.big(x, "rgb(0,0,255)"); }
-    this.fill("lens", c);
+    x.globalAlpha = 1;
+    if (head > 0 && this.headline) { this.big(x, flat ? flat.ink : "rgb(0,0,255)"); }
+    if (flat) { // the part of the view that hangs over the edge of the sheet
+      const [W, H] = this.full, L = px / 2 - at[0] * k, T = px / 2 - at[1] * k; x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = flat.desk;
+      x.fillRect(0, 0, L, px); x.fillRect(L + W * k, 0, px, px); x.fillRect(0, 0, px, T); x.fillRect(0, T + H * k, px, px);
+    } else this.fill("lens", c);
     this.lensInfo = [at, zoom, span];
   }
   draw(s) {
+    if (this.flat) return this.flatDraw(s);
     const gl = this.gl, u = this.at, [at, zoom, span] = this.lensInfo;
     gl.uniform2f(u.view, this.w, this.h); gl.uniform2f(u.sheet, ...this.full); gl.uniform1f(u.dpr, this.canvas.width / this.w);
     gl.uniform3f(u.cam, s.x, s.y, s.z); gl.uniform2f(u.blur, s.bx, s.by); gl.uniform4f(u.glass, s.gx, s.gy, s.r, s.turn);
@@ -300,4 +307,52 @@ export class Wall {
     gl.uniform2f(u.lensAt, ...at); gl.uniform1f(u.lensZoom, zoom); gl.uniform1f(u.lensSpan, span); gl.uniform1f(u.panels, s.panels);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
+
+  /* ---------------------------------------------- the same picture in plain 2D, for browsers without WebGL */
+  layer(draw) {
+    const c = document.createElement("canvas"), x = c.getContext("2d"), k = this.printed.width / this.full[0], p = this.sheet.pad * k;
+    c.width = this.printed.width; c.height = this.printed.height; x.setTransform(k, 0, 0, k, p, p); x.textBaseline = "alphabetic"; draw(x, k, p); return c;
+  }
+  flatPrint() {
+    const { paper, ink } = this.colours, page = x => { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = paper; x.fillRect(0, 0, this.printed.width, this.printed.height); x.restore(); };
+    this.page = page;
+    this.plain = this.layer((x, k, p) => { page(x); x.globalAlpha = 0.5; this.words(x, this.sheet, ink, k, p, p); });
+    this.title = this.headline && this.layer(x => this.big(x, ink));
+  }
+  flatRead() {
+    const { ink, pink } = this.colours;
+    this.read = this.layer((x, k, p) => { this.page(x); x.fillStyle = pink; for (const s of this.found) this.strips(x, s); x.globalAlpha = 0.92; this.words(x, this.sheet, ink, k, p, p); });
+  }
+  flatDraw(s) {
+    const x = this.flat, [at, , span] = this.lensInfo, [W, H] = this.full, { desk } = this.colours, d = this.canvas.width / this.w, R = s.r, scale = this.printed.width / W;
+    x.setTransform(d, 0, 0, d, 0, 0); x.globalAlpha = 1; x.fillStyle = desk; x.fillRect(0, 0, this.w, this.h);
+    x.save(); x.translate(this.w / 2, this.h / 2); x.scale(s.z, s.z); x.translate(-s.x, -s.y);
+    if (s.open > 0.999) {
+      x.fillStyle = "rgba(8,2,40,.45)"; x.fillRect(-6, 10, W + 12, H + 4);
+      const seen = Math.max(0, Math.min(W, s.sweep));
+      if (seen < W) { x.drawImage(this.plain, 0, 0, W, H); if (s.head > 0 && this.title) { x.globalAlpha = s.head; x.drawImage(this.title, 0, 0, W, H); x.globalAlpha = 1; } }
+      if (seen > 0) x.drawImage(this.read, 0, 0, seen * scale, this.read.height, 0, 0, seen, H);
+      if (seen > 0 && seen < W) { const g = x.createLinearGradient(seen - 40, 0, seen + 40, 0); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255,.35)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(seen - 40, 0, 80, H); }
+      for (let i = 0; i < s.panels; i++) { x.fillStyle = i % 2 ? "rgba(255,255,255,.05)" : "rgba(60,20,0,.04)"; x.fillRect((i * W) / s.panels, 0, W / s.panels, H); }
+    } else { // folded like a leaflet, opening out
+      const th = (1 - s.open) * 1.46, w = W / s.panels, dx = w * Math.cos(th);
+      for (let i = 0; i < s.panels; i++) {
+        const X = W / 2 + (i - s.panels / 2) * dx, put = c => x.drawImage(c, i * w * scale, 0, w * scale, c.height, X, 0, dx + 0.6, H);
+        put(this.plain); if (s.head > 0 && this.title) put(this.title);
+        x.fillStyle = i % 2 ? `rgba(30,8,60,${Math.sin(th) * 0.34})` : `rgba(255,255,255,${Math.sin(th) * 0.16})`; x.fillRect(X, 0, dx + 0.6, H);
+      }
+    }
+    x.restore();
+    const box = [-1.45 * R, -1.45 * R, 4.8 * R, 4.8 * R];
+    x.save(); x.translate(s.gx + s.lift * R * 0.16, s.gy + s.lift * R * 0.22); x.rotate(s.turn); x.globalAlpha = 0.52 - s.lift * 0.2; x.drawImage(this.img.shadow, ...box); x.restore();
+    x.save(); x.translate(s.gx, s.gy); x.beginPath(); x.arc(0, 0, R * 1.005, 0, 7); x.clip(); x.drawImage(this.lensed, -span / 2, -span / 2, span, span);
+    const rim = x.createRadialGradient(-R * 0.08, -R * 0.1, R * 0.62, 0, 0, R); rim.addColorStop(0, "rgba(60,25,0,0)"); rim.addColorStop(1, "rgba(60,25,0,.36)"); x.fillStyle = rim; x.fillRect(-R, -R, R * 2, R * 2);
+    x.lineCap = "round"; x.strokeStyle = "rgba(255,255,255,.3)"; x.lineWidth = R * 0.17; x.beginPath(); x.arc(0, 0, R * 0.74, -2.8, -2.05); x.stroke();
+    x.strokeStyle = "rgba(255,255,255,.2)"; x.lineWidth = R * 0.06; x.beginPath(); x.arc(0, 0, R * 0.85, 0.5, 0.95); x.stroke(); x.restore();
+    x.save(); x.translate(s.gx, s.gy); x.rotate(s.turn); x.drawImage(this.img.loupe, ...box); x.restore();
+  }
+}
+function tinted(img, colour) { // the shape of a picture, in one colour
+  const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = img.width; c.height = img.height;
+  x.drawImage(img, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = colour; x.fillRect(0, 0, c.width, c.height); return c;
 }
